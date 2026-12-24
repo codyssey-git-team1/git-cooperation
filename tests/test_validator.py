@@ -1,12 +1,17 @@
 """정수 수식 파서의 반환 규약과 잘못된 입력 처리를 검증합니다."""
 
+import sys
 import unittest
 
-from src.validator import parse_expression
+from src.validator import OPERATORS, parse_expression
 
 
 class TestParseExpression(unittest.TestCase):
     """연산자와 음수 부호를 구별하고 수식 전체를 검사합니다."""
+
+    def test_operator_order(self) -> None:
+        """연산자 순서가 고정된 튜플인지 확인합니다."""
+        self.assertEqual(OPERATORS, ("+", "-", "*", "/"))
 
     def test_valid_expressions(self) -> None:
         """피연산자 순서와 연산자 인덱스, 세 값의 자료형을 확인합니다."""
@@ -24,17 +29,21 @@ class TestParseExpression(unittest.TestCase):
             "\t-12 / -4\t": (-12, -4, 3),
             "0 - -7": (0, -7, 1),
             "2+-3": (2, -3, 0),
+            "-0/-0": (0, 0, 3),
+            "-001\t-\t-002": (-1, -2, 1),
+            "9223372036854775808+1": (2**63, 1, 0),
         }
         for expression, expected in cases.items():
             with self.subTest(expression=expression):
                 result = parse_expression(expression)
+                self.assertIs(type(result), tuple)
                 self.assertEqual(result, expected)
                 for value in result:
                     self.assertIs(type(value), int)
 
     def test_invalid_expressions(self) -> None:
-        """누락, 잘못된 숫자, 중복 연산자와 수식 밖의 문자를 거부합니다."""
-        cases = (
+        """수식의 구조가 잘못됐거나 허용하지 않은 문자가 있으면 거부합니다."""
+        invalid_syntax = (
             "",
             "   ",
             "10+",
@@ -52,14 +61,53 @@ class TestParseExpression(unittest.TestCase):
             "1+- 2",
             "3*4x",
             "1+2\n3+4",
+            "1 2",
+            "1+2 3",
+            "- 1+2",
+            "--1+2",
+            "+1+2",
+            "1+2e3",
+            "1_000-2",
+            "(1+2)",
+            "x1+2",
         )
-        for expression in cases:
+        invalid_characters = (
+            "1+2\n",
+            "\r\n1+2",
+            "1\r\n+2",
+            "1+\v2",
+            "1\f+2",
+            "1+2\0",
+            "1\u00a0+2",
+            "1+\u30002",
+            "１+2",
+            "1+٢",
+            "1＋2",
+            "1−2",
+            "1×2",
+            "1÷2",
+        )
+        for expression in invalid_syntax + invalid_characters:
             with self.subTest(expression=expression):
                 with self.assertRaises(ValueError):
                     parse_expression(expression)
 
     def test_non_string_inputs(self) -> None:
         """문자열 이외의 값은 변환을 시도하기 전에 거부합니다."""
-        for value in (None, 123, True):
+        values: tuple[object, ...] = (None, 123, True, 1.5, [], {}, b"1+2")
+        for value in values:
             with self.subTest(value=value):
                 self.assertRaises(TypeError, parse_expression, value)
+
+    def test_integer_conversion_limit(self) -> None:
+        """실행 환경의 정수 변환 한도와 한 자리 초과를 구분합니다."""
+        get_limit = getattr(sys, "get_int_max_str_digits", None)
+        limit = get_limit() if get_limit else 0
+        if not limit:
+            self.skipTest("이 환경에는 정수 변환 자릿수 제한이 없습니다.")
+
+        digits = "1" + "0" * (limit - 1)
+        expected = (10 ** (limit - 1), 0, 0)
+        self.assertEqual(parse_expression(f"{digits}+0"), expected)
+        with self.assertRaisesRegex(ValueError, "자릿수"):
+            parse_expression(f"0+{digits}0")
