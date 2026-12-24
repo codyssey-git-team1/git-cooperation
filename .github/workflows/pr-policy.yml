@@ -1,0 +1,44 @@
+name: PR policy
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: pr-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: PR policy check
+    runs-on: ubuntu-latest
+    steps:
+      - name: 브랜치 이름과 연결 이슈 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json headRefName,body,closingIssuesReferences)
+
+          if ! jq -e '.headRefName | test("^feature/[a-z][a-z0-9]*(-[a-z0-9]+)+$")' <<< "$pr" >/dev/null; then
+            echo "::error::feature/ID-작업내용 형식을 사용하세요. ID는 영문 소문자로 시작하고 이후 소문자와 숫자를 사용할 수 있습니다. 예시: feature/minju43-validator"
+            exit 1
+          fi
+
+          if ! jq -e --arg repo "$GITHUB_REPOSITORY" '
+            [.closingIssuesReferences[]
+              | select((.repository.owner.login + "/" + .repository.name) == $repo)
+              | .number | tostring] as $linked
+            | any((.body // "" | scan("(?im)^[ \\t]*(?:closes|fixes)[ \\t]+#([1-9][0-9]*)\\b") | .[0]);
+                . as $number | $linked | index($number) != null)
+          ' <<< "$pr" >/dev/null; then
+            echo "::error::PR 본문에 이 저장소의 실제 이슈 번호를 Closes #번호 또는 Fixes #번호 형식으로 작성하세요."
+            exit 1
+          fi
