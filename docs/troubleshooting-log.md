@@ -10,14 +10,36 @@
 ---
 
 ## 1. `git commit --amend` (최근 커밋 메시지 수정)
-- **참여자:** 
-- **상황:** 
+- **참여자:** 정민주(`minju43`)
+- **상황:** 로컬 브랜치(`feature/minju-amend`)에서 1번 시나리오 기록을 작성해 커밋했으나, 커밋 메시지에 오타(`amendd`)를 넣어 컨벤션에 맞지 않게 커밋한 상황. 아직 원격(`origin`)에 `push`하기 전이라 최근 커밋 메시지만 깔끔하게 수정하려고 함.
 - **시도한 명령·절차:**
 ```bash
+# 1. 최신 main 기준으로 실습 브랜치 생성
+git switch main
+git pull origin main
+git switch -c feature/minju-amend
 
+# 2. 일부러 오타가 들어간 메시지로 커밋 (원격 push 전)
+git add docs/troubleshooting-log.md
+git commit -m "docs: amendd 실습 기록 추가"
+
+# 3. 수정 전 최근 커밋 해시·메시지 확인
+git log -1 --oneline
+
+# 4. 직전 커밋 메시지 수정
+git commit --amend -m "docs: troubleshooting-log 1번(amend) 실습 기록 추가"
+
+# 5. 수정 후 커밋 해시·메시지 및 작업 상태 확인
+git log -1 --oneline
+git status
 ```
-- **결과 및 주의점:** *(예: 실습 브랜치 `feature/...`, 전후 `git log -1 --oneline`으로 커밋 해시·메시지 변경 확인, 원격 push 전 사용 주의, 관련 커밋/PR 링크)*
-- **선택 이유:** 
+- **결과 및 주의점:**
+  - 실습 브랜치: `feature/minju-amend`
+  - 수정 전 (`git log -1 --oneline`): `<여기에 수정 전 한 줄 복붙>`
+  - 수정 후 (`git log -1 --oneline`): `<여기에 수정 후 한 줄 복붙>`
+  - 커밋 메시지가 정상 수정되면서 새 커밋 해시로 교체되었고, 작업 트리에는 변경 사항이 남지 않음(`working tree clean`).
+  - **주의점:** `git commit --amend`는 기존 커밋을 수정하는 것이 아니라 새 해시의 커밋으로 **덮어쓰는(히스토리 재작성)** 명령이므로, 반드시 원격 저장소에 `push`하기 전 로컬 커밋에만 사용해야 함. 이미 공유된 커밋에 사용하면 팀원 히스토리와 충돌이 발생해 `force push`가 필요해짐.
+- **선택 이유:** 커밋에 포함된 파일 변경 내용은 그대로 유지하면서 직전 로컬 커밋 메시지의 오타만 바로잡으면 되는 상황이었기 때문에, 불필요한 추가 커밋을 남기지 않고 히스토리를 깔끔하게 유지할 수 있는 `git commit --amend`를 선택함. (`reset --soft HEAD~1` 후 다시 커밋해도 결과는 같지만, 단순 메시지 수정은 `amend` 한 줄로 끝내는 편이 더 간결함.)
 
 ---
 
